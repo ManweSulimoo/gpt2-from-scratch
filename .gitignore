@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Data, training runs and model weights: generated, and too large for git
+data/
+runs/
+*.pt
+*.bin
+*.safetensors
+
+# Notebooks for quick tests, not published for now
+notebooks/
+
+# macOS
+.DS_Store

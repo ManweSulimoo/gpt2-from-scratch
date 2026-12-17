@@ -1,0 +1,9 @@
+# conda env create -f environment.yml      then      conda activate gpt2xl
+name: gpt2xl
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pip
+  - pip:
+      - -r requirements.txt       # the exact versions the code is tested with, and the package itself

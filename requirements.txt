@@ -1,0 +1,17 @@
+# Exact versions the code is tested with, on Python 3.12.
+# pip install -r requirements.txt   (or: conda env create -f environment.yml)
+
+# runtime
+torch==2.15.0
+numpy==2.5.5
+tiktoken==0.14.0
+huggingface_hub==2.7.0
+safetensors==0.8.0
+pyarrow==26.0.1
+
+# tests: transformers is only the reference implementation the tests compare against
+pytest==9.2.0
+transformers==5.27.1
+
+# the package itself, in editable mode
+-e .
