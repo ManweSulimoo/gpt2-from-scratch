@@ -7,13 +7,19 @@ prepare_data.py -- Downloads a text corpus and writes it as shards of GPT-2 toke
 FineWeb-Edu (HuggingFaceFW/fineweb-edu, folder sample/10BT: 14 parquet files, 28.5 GB): web pages filtered for
 their educational value, the corpus of Karpathy's GPT-2 reproductions. Each file is downloaded when it is
 reached and kept in the Hugging Face cache: a demo downloads only the first file, a rerun nothing.
+The log (one line per shard written) goes to the console and to <out>/prepare_data.log.
 """
 import argparse
+import logging
 import time
+from pathlib import Path
 
 from huggingface_hub import HfApi, hf_hub_download
 
 from gpt2xl.data import parquet_texts, write_shards
+from gpt2xl.logging_utils import setup_logging
+
+log = logging.getLogger("prepare_data")
 
 
 def downloaded(repo, files):
@@ -33,13 +39,15 @@ def main():
     ap.add_argument("--shard-size", type=int, default=10**8)
     ap.add_argument("--processes", type=int, default=None, help="default: one per CPU core")
     a = ap.parse_args()
+    setup_logging(log.name, Path(a.out) / "prepare_data.log")
 
     files = sorted(f.path for f in HfApi().list_repo_tree(a.repo, path_in_repo=a.folder, repo_type="dataset")
                    if f.path.endswith(".parquet"))
+    log.info("%d parquet files in %s/%s", len(files), a.repo, a.folder)
     t0 = time.perf_counter()
     texts = parquet_texts(downloaded(a.repo, files))
     paths = write_shards(texts, a.out, a.shard_size, a.val_tokens, a.max_tokens, a.processes)
-    print(f"{len(paths)} shards in {a.out} ({time.perf_counter() - t0:.0f} s)")
+    log.info("%d shards in %s (%.0f s)", len(paths), a.out, time.perf_counter() - t0)
 
 
 if __name__ == "__main__":
