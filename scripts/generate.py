@@ -6,14 +6,19 @@ generate.py -- Writes text with GPT-2 and the weights published by OpenAI.
     python scripts/generate.py "Hello" --temperature 0                     # greedy
 
 The first use of a size downloads its weights into the Hugging Face cache (gpt2: 0.5 GB, gpt2-xl: 6.4 GB).
+The texts are the result and go to stdout; the log (speed) goes to stderr: `> texts.txt` keeps the texts only.
 """
 import argparse
+import logging
 import time
 
 import tiktoken
 import torch
 
 from gpt2xl import GPT, PRESETS, generate
+from gpt2xl.logging_utils import setup_logging
+
+log = logging.getLogger("generate")
 
 
 def main():
@@ -30,6 +35,7 @@ def main():
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else
                     "mps" if torch.backends.mps.is_available() else "cpu")
     a = ap.parse_args()
+    setup_logging(log.name)
 
     enc = tiktoken.get_encoding("gpt2")
     model = GPT.from_pretrained(a.model).to(a.device)
@@ -41,7 +47,7 @@ def main():
     for row in out.tolist():
         print(enc.decode(row), end="\n\n---\n\n")
     n = a.num_samples * a.max_new_tokens
-    print(f"{n} tokens in {seconds:.1f} s ({n / seconds:.0f} tokens/s on {a.device})")
+    log.info("%d tokens in %.1f s (%.0f tokens/s on %s)", n, seconds, n / seconds, a.device)
 
 
 if __name__ == "__main__":

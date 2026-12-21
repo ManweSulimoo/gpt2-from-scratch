@@ -7,11 +7,13 @@ train.py -- Trains GPT-2 from scratch on shards of tokens (scripts/prepare_data.
     ... --resume                                                                                # continues the run
 
 Each step: the learning rate of the schedule, gradient accumulation up to --total-batch tokens, clipping,
-AdamW. Writes <out>/log.jsonl (one line per step, with the validation loss and a sample from time to time)
-and <out>/checkpoint.pt (everything needed to resume).
+AdamW. Writes <out>/log.jsonl (one line per step, with the validation loss and a sample from time to time),
+<out>/checkpoint.pt (everything needed to resume) and <out>/train.log (the log, also shown on the console;
+a resumed run appends to it).
 """
 import argparse
 import json
+import logging
 import time
 from pathlib import Path
 
@@ -19,7 +21,10 @@ import torch
 
 from gpt2xl import GPT, PRESETS, GPTConfig, generate
 from gpt2xl.data import TokenLoader, gpt2_encoding
+from gpt2xl.logging_utils import setup_logging
 from gpt2xl.training import configure_optimizer, evaluate, load_checkpoint, lr_at, save_checkpoint, train_step
+
+log = logging.getLogger("train")
 
 
 def main():
@@ -49,6 +54,9 @@ def main():
     ap.add_argument("--resume", action="store_true", help="continue from <out>/checkpoint.pt")
     ap.add_argument("--compile", action="store_true", help="torch.compile the model (CUDA)")
     a = ap.parse_args()
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    setup_logging(log.name, out / "train.log")
 
     sizes = {k: v for k, v in dict(n_layer=a.n_layer, n_head=a.n_head, n_embd=a.n_embd).items() if v is not None}
     config = GPTConfig.from_preset(a.model, vocab_size=50304, n_ctx=a.seq_len, **sizes)
@@ -65,17 +73,15 @@ def main():
     warmup = a.warmup_steps if a.warmup_steps is not None else max(1, min(round(375e6 / a.total_batch),
                                                                           a.max_steps // 10))
     dtype = torch.bfloat16 if a.dtype == "bf16" else None
-    out = Path(a.out)
-    out.mkdir(parents=True, exist_ok=True)
     checkpoint = out / "checkpoint.pt"
     start = load_checkpoint(checkpoint, model, optimizer, train_loader) if a.resume and checkpoint.exists() else 0
     trained = torch.compile(model) if a.compile else model
     enc = gpt2_encoding()
     prompt = torch.tensor([enc.encode("Hello, I'm a language model,")], device=a.device)
-    print(f"{model.num_params() / 1e6:.1f} M parameters on {a.device} | {grad_accum} micro-batches of "
-          f"{a.batch_size} x {a.seq_len} per step | warmup {warmup} steps | from step {start}", flush=True)
+    log.info("%.1f M parameters on %s | %d micro-batches of %d x %d per step | warmup %d steps | from step %d",
+             model.num_params() / 1e6, a.device, grad_accum, a.batch_size, a.seq_len, warmup, start)
 
-    with open(out / "log.jsonl", "a") as log:
+    with open(out / "log.jsonl", "a") as metrics:
         for step in range(start, a.max_steps):
             t0 = time.perf_counter()
             lr = lr_at(step, a.max_lr, a.max_lr * a.min_lr_ratio, warmup, a.max_steps)
@@ -87,12 +93,13 @@ def main():
                 record["val_loss"] = evaluate(trained, val_loader, a.eval_batches, a.device, dtype)
                 g = torch.Generator(device=a.device).manual_seed(a.seed)
                 record["sample"] = enc.decode(generate(model, prompt, 32, top_k=50, generator=g)[0].tolist())
-            print(f"step {step:5d} | loss {loss:.4f} | lr {lr:.2e} | norm {norm:.2f} | "
-                  f"{record['tokens_per_s']:,.0f} tokens/s" +
-                  (f" | val {record['val_loss']:.4f}\n    {record['sample']!r}" if "val_loss" in record else ""),
-                  flush=True)
-            log.write(json.dumps(record) + "\n")
-            log.flush()
+            message = (f"step {step:5d} | loss {loss:.4f} | lr {lr:.2e} | norm {norm:.2f} | "
+                       f"{record['tokens_per_s']:,.0f} tokens/s")
+            if "val_loss" in record:
+                message += f" | val {record['val_loss']:.4f}\n    {record['sample']!r}"
+            log.info(message)
+            metrics.write(json.dumps(record) + "\n")
+            metrics.flush()
             if (step + 1) % a.save_every == 0 or last:
                 save_checkpoint(checkpoint, model, optimizer, step + 1, train_loader)
 

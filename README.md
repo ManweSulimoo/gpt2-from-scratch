@@ -84,6 +84,10 @@ the same 0.5 M tokens per optimizer step.
 throughput; the validation loss and a generated sample at each evaluation) and a checkpoint to
 `<out>/checkpoint.pt`, from which `--resume` continues. `python scripts/train.py --help` lists the options.
 
+Every script logs its progress (date, level and source of each message) to the console, and `train.py` and
+`prepare_data.py` also to `<out>/train.log` and `<out>/prepare_data.log`; a resumed run appends to its log.
+`generate.py` writes the texts to stdout and its log to stderr, so that `> texts.txt` keeps the texts only.
+
 ## How it works
 
 ### Model: `src/gpt2xl/model.py`
@@ -172,7 +176,8 @@ GPT2-XL/
 │   ├── model.py          the model and the loading of OpenAI's weights
 │   ├── generation.py     KV cache, sampling and the generation loop
 │   ├── data.py           corpus reading, token shards and the batch loader
-│   └── training.py       optimizer, learning-rate schedule, training step, checkpoints
+│   ├── training.py       optimizer, learning-rate schedule, training step, checkpoints
+│   └── logging_utils.py  the log of the scripts: console and file
 ├── scripts/
 │   ├── generate.py       generate text
 │   ├── prepare_data.py   download and tokenize the corpus

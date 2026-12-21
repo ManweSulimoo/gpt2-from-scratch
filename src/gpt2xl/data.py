@@ -11,6 +11,7 @@ data.py -- From text to training batches: shards of tokens on disk, read back as
 """
 import functools
 import itertools
+import logging
 import multiprocessing as mp
 from pathlib import Path
 
@@ -20,6 +21,7 @@ import tiktoken
 import torch
 
 EOT = 50256                     # <|endoftext|>: the separator between documents
+log = logging.getLogger(__name__)
 
 
 def parquet_texts(paths, column="text"):
@@ -102,6 +104,7 @@ def _save(out_dir, index, tokens):
     """Writes one shard (the first one is the validation set) and returns its path."""
     path = Path(out_dir) / f"{'val' if index == 0 else 'train'}_{index:06d}.npy"
     np.save(path, tokens)
+    log.info("%s: %d tokens", path.name, len(tokens))
     return path
 
 
