@@ -20,22 +20,17 @@ suite checks both.
 
 ## Installation
 
-With conda (Python 3.12):
-
 ```bash
 git clone <repository url> && cd GPT2-XL
 conda env create -f environment.yml
 conda activate gpt2xl
+pip install -e . --no-deps
 ```
 
-Or with pip, in a Python 3.12 environment:
-
-```bash
-pip install -r requirements.txt
-```
-
-`requirements.txt` pins the exact versions the code is tested with, and installs the package (`gpt2xl`,
-in `src/`) in editable mode: `from gpt2xl import GPT` then works from any script, test or notebook.
+`environment.yml` pins the exact versions the code is tested with (Python 3.12), all from conda-forge.
+Only the package itself (`gpt2xl`, in `src/`) is installed with pip, in editable mode and without
+dependencies, so that pip never replaces a conda package: `from gpt2xl import GPT` then works from any
+script, test or notebook.
 
 ## Quick start
 
@@ -80,6 +75,10 @@ python scripts/train.py --data data/demo --out runs/demo --n-layer 6 --n-head 6 
 python scripts/prepare_data.py --out data/fineweb_edu
 python scripts/train.py --data data/fineweb_edu --out runs/gpt2 --max-steps 19073
 ```
+
+On a Mac with 36 GB of unified memory, add `--batch-size 8` to the GPT-2 small command: with the default
+micro-batch of 16 × 1024 tokens, the memory overflows and the machine swaps. Gradient accumulation keeps
+the same 0.5 M tokens per optimizer step.
 
 `train.py` writes one JSON line per step to `<out>/log.jsonl` (loss, learning rate, gradient norm,
 throughput; the validation loss and a generated sample at each evaluation) and a checkpoint to
@@ -180,7 +179,6 @@ GPT2-XL/
 │   └── train.py          train a model
 ├── tests/                test_model.py, test_generation.py, test_training.py
 ├── pyproject.toml
-├── requirements.txt
 ├── environment.yml
 └── LICENSE
 ```
